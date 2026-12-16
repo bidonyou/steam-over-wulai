@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Steam Over Wulai — a spot-the-difference game</title>
+<meta name="description" content="Find seven differences in each of three scenes from Wulai, Taiwan's hot-spring village: riverside baths, the old street at dusk, and the waterfall cable car.">
+<style>
+  :root{
+    --ink:#17352f; --paper:#f6efe0; --card:#fffaf0; --teal:#14665a;
+    --teal-dark:#0d4a41; --rust:#c8502e; --gold:#e2a63d; --line:#d9c9a8;
+    --good:#1d8a5f; --bad:#c0392b;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:18px 14px 28px; color:var(--ink);
+    font-family:Georgia,"Times New Roman",serif;
+    background:
+      radial-gradient(900px 420px at 50% -120px,#cfe6da 0%,transparent 60%),
+      linear-gradient(#eef3e4,#f6efe0 55%,#efe3cb);
+    min-height:100vh;
+  }
+  .wrap{max-width:1080px;margin:0 auto}
+  header{text-align:center;margin-bottom:10px}
+  h1{margin:0;font-size:clamp(28px,5vw,44px);letter-spacing:.5px;color:var(--teal-dark)}
+  h1 .steam{color:var(--rust)}
+  .sub{margin:4px 0 0;font-style:italic;color:#5b6b5e;font-size:15px}
+  .hud{
+    display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;
+    margin:14px 0 10px;
+  }
+  .chip{
+    background:var(--card);border:1.5px solid var(--line);border-radius:999px;
+    padding:6px 14px;font-size:15px;box-shadow:0 1px 3px rgba(23,53,47,.12);
+    min-width:104px;text-align:center;
+  }
+  .chip b{color:var(--teal-dark);font-variant-numeric:tabular-nums}
+  .chip.warn b{color:var(--bad)}
+  .scene-tabs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:12px}
+  .scene-tabs button,.actions button{
+    font-family:inherit;font-size:15px;cursor:pointer;border-radius:999px;
+    border:1.5px solid var(--teal);background:transparent;color:var(--teal-dark);
+    padding:7px 16px;transition:background .15s,color .15s;
+  }
+  .scene-tabs button:hover,.actions button:hover{background:#dcebe2}
+  .scene-tabs button[aria-current="true"]{background:var(--teal);color:#fff}
+  .scene-tabs button .done{color:var(--gold);font-weight:bold}
+  .actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:12px 0 4px}
+  .actions button.primary{background:var(--rust);border-color:var(--rust);color:#fff}
+  .actions button.primary:hover{background:#a93f22}
+  .actions button:disabled{opacity:.45;cursor:default}
+  .boards{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media (max-width:720px){.boards{grid-template-columns:1fr}}
+  figure.board{
+    margin:0;background:var(--card);border:1.5px solid var(--line);
+    border-radius:14px;padding:10px;box-shadow:0 4px 14px rgba(23,53,47,.14);
+  }
+  figcaption{
+    display:flex;justify-content:space-between;align-items:baseline;
+    padding:2px 4px 8px;font-size:15px;
+  }
+  figcaption .tag{font-style:italic;color:#7a6a4d;font-size:13px}
+  .stage{
+    position:relative;border-radius:8px;overflow:hidden;cursor:crosshair;
+    outline:none;line-height:0;background:#bcd8cf;
+  }
+  .stage:focus-visible{box-shadow:0 0 0 3px var(--gold)}
+  .stage svg{width:100%;height:auto;display:block}
+  .marker{
+    position:absolute;width:13%;aspect-ratio:1;border:3.5px solid var(--good);
+    border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;
+    box-shadow:0 0 0 2px rgba(255,255,255,.75),inset 0 0 0 2px rgba(255,255,255,.5);
+    animation:pop .35s ease-out;
+  }
+  .marker::after{
+    content:"✓";position:absolute;right:-9px;top:-13px;width:19px;height:19px;
+    background:var(--good);color:#fff;border-radius:50%;font-size:13px;
+    line-height:19px;text-align:center;font-family:sans-serif;font-weight:bold;
+  }
+  @keyframes pop{from{scale:.4;opacity:0}to{scale:1;opacity:1}}
+  .miss{
+    position:absolute;width:34px;height:34px;transform:translate(-50%,-50%);
+    pointer-events:none;color:var(--bad);font-family:sans-serif;font-weight:bold;
+    font-size:30px;line-height:34px;text-align:center;
+    text-shadow:0 0 4px #fff,0 0 4px #fff;animation:fade 0.9s forwards;
+  }
+  @keyframes fade{0%{opacity:1}70%{opacity:1}100%{opacity:0}}
+  .hint-ring{
+    position:absolute;width:17%;aspect-ratio:1;border:3.5px dashed var(--gold);
+    border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;
+    animation:pulse .5s ease-in-out 3 alternate;
+  }
+  @keyframes pulse{from{scale:.82;opacity:.55}to{scale:1.05;opacity:1}}
+  .crosshair{
+    position:absolute;width:26px;height:26px;transform:translate(-50%,-50%);
+    pointer-events:none;display:none;
+  }
+  .crosshair::before,.crosshair::after{
+    content:"";position:absolute;background:var(--rust);
+    box-shadow:0 0 3px #fff;
+  }
+  .crosshair::before{left:50%;top:0;width:2.5px;height:100%;transform:translateX(-50%)}
+  .crosshair::after{top:50%;left:0;height:2.5px;width:100%;transform:translateY(-50%)}
+  .stage:focus .crosshair{display:block}
+  .shake{animation:shake .35s}
+  @keyframes shake{
+    0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}
+    75%{transform:translateX(5px)}
+  }
+  .message{min-height:26px;text-align:center;font-size:17px;margin:10px 0 0}
+  .message b{color:var(--teal-dark)}
+  .dots{text-align:center;font-size:19px;letter-spacing:5px;color:#c9b98f;margin-top:2px}
+  .dots .on{color:var(--good)}
+  .overlay{
+    position:fixed;inset:0;background:rgba(13,42,37,.55);display:none;
+    align-items:center;justify-content:center;padding:18px;z-index:10;
+  }
+  .overlay.show{display:flex}
+  .panel{
+    background:var(--card);border-radius:16px;border:2px solid var(--line);
+    max-width:440px;width:100%;padding:26px 28px;text-align:center;
+    box-shadow:0 12px 40px rgba(0,0,0,.35);
+  }
+  .panel h2{margin:0 0 8px;color:var(--teal-dark);font-size:27px}
+  .panel p{margin:6px 0;font-size:16px;line-height:1.5}
+  .panel .big{font-size:21px}
+  footer{
+    text-align:center;color:#6d7a6c;font-size:13.5px;margin-top:16px;line-height:1.65;
+  }
+  kbd{
+    background:#fff;border:1px solid var(--line);border-bottom-width:2.5px;
+    border-radius:5px;padding:0 6px;font-family:sans-serif;font-size:12.5px;
+  }
+  #test-report{
+    white-space:pre-wrap;background:#17352f;color:#cfe6da;border-radius:10px;
+    padding:14px;font-size:13px;display:none;margin-top:16px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Steam Over <span class="steam">Wulai</span></h1>
+    <p class="sub">Seven differences hide in each twin view of Taiwan's hot-spring village. Find them all.</p>
+  </header>
+
+  <nav class="scene-tabs" id="scene-tabs" aria-label="Scenes"></nav>
+
+  <div class="hud" aria-live="polite">
+    <span class="chip">Found <b id="hud-found">0 / 7</b></span>
+    <span class="chip" id="chip-mistakes">Mistakes left <b id="hud-mistakes">5</b></span>
+    <span class="chip">Hints <b id="hud-hints">3</b></span>
+    <span class="chip">Time <b id="hud-time">0:00</b></span>
+    <span class="chip">Score <b id="hud-score">0</b></span>
+  </div>
+
+  <div class="boards">
+    <figure class="board">
+      <figcaption><span id="cap-left">Riverside Baths</span><span class="tag">the original</span></figcaption>
+      <div class="stage" id="stage-left" tabindex="0" role="application"
+           aria-label="Original picture. Click a difference, or use arrow keys and Enter."></div>
+    </figure>
+    <figure class="board">
+      <figcaption><span id="cap-right">Riverside Baths</span><span class="tag">the twin — spot the changes</span></figcaption>
+      <div class="stage" id="stage-right" tabindex="0" role="application"
+           aria-label="Twin picture. Click a difference, or use arrow keys and Enter."></div>
+    </figure>
+  </div>
+
+  <p class="message" id="message"></p>
+  <div class="dots" id="dots" aria-hidden="true"></div>
+
+  <div class="actions">
+    <button id="btn-hint" type="button">💡 Hint (H)</button>
+    <button id="btn-restart" type="button">↺ Restart scene</button>
+    <button id="btn-sound" type="button" aria-pressed="true">🔊 Sound on</button>
+  </div>
+
+  <footer>
+    Click or tap either picture where something changed.<br>
+    Keyboard: focus a picture, steer the crosshair with <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd>
+    (<kbd>Shift</kbd> = faster), <kbd>Enter</kbd> to mark, <kbd>H</kbd> for a hint.<br>
+    A find scores 100 plus a speed bonus · a mistake costs 25 · a hint costs 40 ·
+    clearing a scene earns a time bonus and 50 per unused hint.
+  </footer>
+
+  <pre id="test-report"></pre>
+</div>
+
+<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="ov-title">
+  <div class="panel">
+    <h2 id="ov-title"></h2>
+    <div id="ov-body"></div>
+    <div class="actions">
+      <button id="ov-primary" class="primary" type="button"></button>
+      <button id="ov-secondary" type="button"></button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================================================================
+   Steam Over Wulai — spot the difference.
+   Every scene is one SVG drawing function. Called with twin=false
+   it draws the original; with twin=true the same code flips seven
+   deliberate details. The difference list next to each scene holds
+   the centre of each flipped detail in the 400x300 drawing space,
+   which is also the space clicks are converted into.
+   ================================================================ */
+
+const W = 400, H = 300, HIT_R = 26;
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const esc = s => s.replace(/&/g, "&amp;");
+
+/* ---------- shared drawing helpers ---------- */
+
+// A ridge of forested mountains: two overlapping silhouettes + tree speckle.
+function ridges(uid, back, front, baseY) {
+  let speckle = "";
+  for (let i = 0; i < 46; i++) {
+    const x = (i * 37 + 13) % 400, y = baseY - 14 - ((i * 53) % 58);
+    speckle += `<path d="M${x} ${y} l4 9 h-8 Z" fill="${front}" opacity=".55"/>`;
+  }
+  return `
+    <path d="M0 ${baseY} L58 ${baseY - 78} L118 ${baseY - 34} L186 ${baseY - 96}
+             L252 ${baseY - 44} L318 ${baseY - 84} L400 ${baseY - 30} L400 ${baseY} Z"
+          fill="${back}"/>
+    <path d="M0 ${baseY} L84 ${baseY - 52} L150 ${baseY - 18} L228 ${baseY - 64}
+             L306 ${baseY - 22} L400 ${baseY - 56} L400 ${baseY} Z" fill="${front}"/>
+    ${speckle}`;
+}
+
+// A pine: trunk + three tiers of needles.
+function pine(x, y, s, colour) {
+  return `<g transform="translate(${x} ${y}) scale(${s})">
+    <rect x="-2.5" y="-14" width="5" height="16" fill="#5d4030"/>
+    <path d="M0 -52 L15 -26 H-15 Z" fill="${colour}"/>
+    <path d="M0 -42 L18 -14 H-18 Z" fill="${colour}" opacity=".92"/>
+    <path d="M0 -30 L21 -2 H-21 Z" fill="${colour}" opacity=".85"/></g>`;
+}
+
+// A curl of hot-spring steam.
+function steam(x, y, s, opacity) {
+  return `<path d="M${x} ${y} q${-7 * s} ${-13 * s} 0 ${-24 * s}
+                  q${7 * s} ${-11 * s} 0 ${-22 * s}"
+            fill="none" stroke="#ffffff" stroke-width="${4.5 * s}"
+            stroke-linecap="round" opacity="${opacity}"/>`;
+}
+
+// A round paper lantern on a short cord.
+function lantern(x, y, r, colour, glyph) {
+  return `<g>
+    <line x1="${x}" y1="${y - r - 9}" x2="${x}" y2="${y - r}" stroke="#3a2c22" stroke-width="1.6"/>
+    <ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * 1.12}" fill="${colour}"/>
+    <ellipse cx="${x}" cy="${y}" rx="${r * 0.55}" ry="${r * 1.12}" fill="none"
+             stroke="rgba(0,0,0,.18)" stroke-width="1.2"/>
+    ${glyph ? `<text x="${x}" y="${y + r * 0.42}" text-anchor="middle"
+      font-size="${r * 1.05}" fill="#fff7e0" font-family="serif">${glyph}</text>` : ""}
+  </g>`;
+}
+
+// A tiny bather / stroller: head + body, colour-coded.
+function person(x, y, s, shirt, skin) {
+  return `<g transform="translate(${x} ${y}) scale(${s})">
+    <circle cx="0" cy="-16" r="6" fill="${skin || "#e8b48c"}"/>
+    <path d="M-6 -9 Q0 -13 6 -9 L8 12 H-8 Z" fill="${shirt}"/></g>`;
+}
+
+function birds(x, y, n, colour) {
+  let out = "";
+  for (let i = 0; i < n; i++) {
+    const bx = x + i * 26, by = y + (i % 2) * 9;
+    out += `<path d="M${bx - 8} ${by} Q${bx - 2} ${by - 6} ${bx} ${by}
+                     Q${bx + 2} ${by - 6} ${bx + 8} ${by}"
+             fill="none" stroke="${colour}" stroke-width="2.2" stroke-linecap="round"/>`;
+  }
+  return out;
+}
+
+/* ---------- scene 1: Riverside Baths ---------- */
+function sceneBaths(twin, uid) {
+  // Difference switches (twin flips each one):
+  //  1 sun hidden behind cloud      5 striped towel gone from the rock
+  //  2 bridge lantern teal, not red 6 big steam plume over the left pool gone
+  //  3 bathhouse window dark        7 flowering tree turns plain green
+  //  4 duck missing from the river
+  const sun = twin
+    ? `<ellipse cx="54" cy="44" rx="30" ry="15" fill="#f4f6f2"/>
+       <ellipse cx="38" cy="52" rx="20" ry="11" fill="#eef1ea"/>`
+    : `<circle cx="52" cy="42" r="19" fill="#f7c948"/>
+       <circle cx="52" cy="42" r="26" fill="#f7c948" opacity=".28"/>
+       <ellipse cx="86" cy="36" rx="20" ry="9" fill="#ffffff" opacity=".85"/>`;
+  const bridgeLamp = lantern(200, 100, 10, twin ? "#1d8a8a" : "#c8502e", "");
+  const windowFill = twin ? "#33514b" : "#ffd873";
+  const duck = twin ? "" : `
+    <g transform="translate(196 222)">
+      <ellipse cx="0" cy="0" rx="13" ry="8" fill="#fdfdf8"/>
+      <circle cx="11" cy="-7" r="6" fill="#fdfdf8"/>
+      <path d="M16 -7 l8 2.5 -8 3 Z" fill="#e8873a"/>
+      <circle cx="12.5" cy="-8.5" r="1.4" fill="#17352f"/>
+      <path d="M-12 -2 l-7 -5 2 8 Z" fill="#e8e4d2"/>
+      <path d="M-16 9 q16 5 32 0" stroke="#ffffff" stroke-width="2" fill="none" opacity=".7"/>
+    </g>`;
+  const towel = twin ? "" : `
+    <g transform="translate(238 260) rotate(-8)">
+      <rect x="-17" y="-8" width="34" height="15" rx="3" fill="#fdf6e3"/>
+      <rect x="-17" y="-8" width="34" height="4.5" fill="#c8502e"/>
+      <rect x="-17" y="1" width="34" height="4.5" fill="#14665a"/>
+    </g>`;
+  const plume = twin ? steam(70, 204, .8, .5) + steam(98, 204, .7, .45)
+                     : steam(84, 206, 1.5, .9) + steam(62, 208, 1, .7) + steam(106, 208, 1.05, .75);
+  const blossom = twin ? "#2e6b4f" : "#e58bb1";
+  return `
+  <defs>
+    <linearGradient id="sky${uid}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a8d8e8"/><stop offset="1" stop-color="#e6f2df"/>
+    </linearGradient>
+    <linearGradient id="riv${uid}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5fa8a0"/><stop offset="1" stop-color="#2e7d78"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" fill="url(#sky${uid})"/>
+  ${sun}
+  ${birds(268, 40, 3, "#3d5a52")}
+  ${ridges(uid, "#7fae94", "#4d8564", 150)}
+  <!-- bathhouse on the right bank -->
+  <g>
+    <rect x="296" y="96" width="76" height="58" fill="#f3e5c8"/>
+    <path d="M288 98 L334 72 L380 98 Z" fill="#8a4b32"/>
+    <rect x="288" y="94" width="92" height="7" fill="#74402b"/>
+    <rect x="308" y="112" width="20" height="24" fill="#6b4a35"/>
+    <rect x="340" y="110" width="22" height="20" fill="${windowFill}" stroke="#6b4a35" stroke-width="2.5"/>
+    <line x1="351" y1="110" x2="351" y2="130" stroke="#6b4a35" stroke-width="2"/>
+    <rect x="322" y="80" width="24" height="15" rx="2" fill="#17352f"/>
+    <text x="334" y="92" text-anchor="middle" font-size="11" fill="#ffd873" font-family="serif">溫泉</text>
+    ${lantern(300, 122, 7, "#c8502e", "")}
+  </g>
+  <!-- flowering / plain tree, left -->
+  <g>
+    <path d="M34 176 q3 -26 -2 -40" stroke="#5d4030" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <circle cx="34" cy="122" r="25" fill="${blossom}"/>
+    <circle cx="16" cy="136" r="16" fill="${blossom}" opacity=".85"/>
+    <circle cx="53" cy="135" r="17" fill="${blossom}" opacity=".9"/>
+    ${twin ? "" : `<circle cx="26" cy="112" r="3" fill="#fff0f5"/><circle cx="44" cy="126" r="3" fill="#fff0f5"/>
+                    <circle cx="34" cy="140" r="3" fill="#fff0f5"/><circle cx="16" cy="130" r="2.6" fill="#fff0f5"/>`}
+  </g>
+  ${pine(248, 168, 1.05, "#2e6b4f")}
+  ${pine(282, 176, .8, "#35755a")}
+  <!-- arched bridge -->
+  <g>
+    <path d="M58 168 Q200 116 342 168 L342 180 Q200 130 58 180 Z" fill="#a9744f"/>
+    <path d="M58 168 Q200 116 342 168" fill="none" stroke="#7c5236" stroke-width="4"/>
+    ${[86, 122, 158, 242, 278, 314].map(x => {
+      const y = 168 - Math.sin((x - 58) / 284 * Math.PI) * 40;
+      return `<line x1="${x}" y1="${y - 2}" x2="${x}" y2="${y + 12}" stroke="#7c5236" stroke-width="3.4"/>`;
+    }).join("")}
+    <line x1="200" y1="128" x2="200" y2="110" stroke="#3a2c22" stroke-width="2.4"/>
+    ${bridgeLamp}
+    ${person(150, 138, .82, "#c8502e")}
+    ${person(252, 140, .82, "#2e6b8a")}
+  </g>
+  <!-- river -->
+  <path d="M0 196 Q120 182 240 194 T400 190 L400 300 L0 300 Z" fill="url(#riv${uid})"/>
+  ${[30, 90, 170, 250, 330].map((x, i) =>
+    `<path d="M${x} ${222 + (i % 3) * 22} q18 -6 36 0" stroke="#cfe9e2" stroke-width="2.4"
+           fill="none" opacity=".65" stroke-linecap="round"/>`).join("")}
+  <!-- stone soaking pools, foreground -->
+  <g>
+    <ellipse cx="84" cy="238" rx="66" ry="34" fill="#8d8577"/>
+    <ellipse cx="84" cy="232" rx="56" ry="27" fill="#a8d8cf"/>
+    <ellipse cx="84" cy="230" rx="44" ry="20" fill="#c4e8dd"/>
+    ${[34, 66, 104, 132].map(x =>
+      `<ellipse cx="${x}" cy="${252 - Math.abs(x - 84) / 6}" rx="13" ry="9" fill="#7a7263"/>`).join("")}
+    ${person(66, 232, .9, "#e8b48c")}
+    ${person(104, 234, .9, "#d9a0b6")}
+    ${plume}
+  </g>
+  <g>
+    <ellipse cx="318" cy="252" rx="58" ry="30" fill="#8d8577"/>
+    <ellipse cx="318" cy="246" rx="48" ry="23" fill="#a8d8cf"/>
+    ${[276, 308, 344].map(x => `<ellipse cx="${x}" cy="264" rx="12" ry="8" fill="#7a7263"/>`).join("")}
+    ${steam(318, 240, 1, .75)}${steam(296, 242, .75, .55)}
+    ${person(330, 246, .88, "#9fc6a8")}
+  </g>
+  <!-- the towel rock between the pools -->
+  <ellipse cx="238" cy="272" rx="30" ry="15" fill="#7a7263"/>
+  <ellipse cx="224" cy="264" rx="16" ry="10" fill="#8d8577"/>
+  ${towel}
+  ${duck}
+  <rect width="400" height="300" fill="none"/>`;
+}
+
+/* ---------- scene 2: Old Street at Dusk ---------- */
+function sceneStreet(twin, uid) {
+  //  1 middle string-light bulb turns teal   5 cat leaves the awning
+  //  2 stall sign reads 溫湯, not 溫泉        6 helmet on the scooter turns yellow
+  //  3 one sausage fewer on the grill        7 hanging lantern by the eave is gone
+  //  4 millet-wine jar by the stall is gone
+  const bulbs = [];
+  for (let i = 0; i < 9; i++) {
+    const x = 28 + i * 43, y = 44 + Math.sin(i / 8 * Math.PI) * 16;
+    const colour = (i === 4) ? (twin ? "#1d8a8a" : "#ffb347")
+                             : ["#ff8a5c", "#ffd873", "#ff8a5c", "#ffd873"][i % 4];
+    bulbs.push(`<line x1="${x}" y1="${y - 6}" x2="${x}" y2="${y}" stroke="#2c2118" stroke-width="1.6"/>
+                <circle cx="${x}" cy="${y + 5}" r="6" fill="${colour}"/>
+                <circle cx="${x}" cy="${y + 5}" r="10" fill="${colour}" opacity=".25"/>`);
+  }
+  const signText = twin ? "溫湯" : "溫泉";
+  const sausages = [0, 1, 2, 3].slice(0, twin ? 3 : 4).map(i =>
+    `<rect x="${152 + i * 13}" y="188" width="9" height="20" rx="4.5"
+           fill="#a63d2a" transform="rotate(${-8 + i * 5} ${156 + i * 13} 198)"/>`).join("");
+  const jar = twin ? "" : `
+    <g transform="translate(288 232)">
+      <path d="M-13 -16 Q-19 4 -11 18 H11 Q19 4 13 -16 Z" fill="#9a6a44"/>
+      <ellipse cx="0" cy="-16" rx="13" ry="4.5" fill="#7c5236"/>
+      <rect x="-9" y="-24" width="18" height="8" rx="3" fill="#c8502e"/>
+      <text x="0" y="8" text-anchor="middle" font-size="12" fill="#f6efe0" font-family="serif">酒</text>
+    </g>`;
+  const cat = twin ? "" : `
+    <g transform="translate(332 132)">
+      <ellipse cx="0" cy="0" rx="15" ry="8" fill="#d98a4a"/>
+      <circle cx="13" cy="-6" r="7" fill="#d98a4a"/>
+      <path d="M8 -12 l1.5 -6 4 4.5 M15 -12.5 l3.5 -5 2 5.5" fill="#d98a4a"/>
+      <circle cx="15" cy="-7" r="1.3" fill="#ffd873"/>
+      <path d="M-14 -2 q-11 -3 -12 -13" stroke="#d98a4a" stroke-width="4" fill="none" stroke-linecap="round"/>
+    </g>`;
+  const helmet = twin ? "#f2c230" : "#c0392b";
+  const eaveLantern = twin ? "" : lantern(364, 86, 13, "#c8502e", "泉");
+  return `
+  <defs>
+    <linearGradient id="dusk${uid}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3d4a7a"/><stop offset=".55" stop-color="#b65c4e"/>
+      <stop offset="1" stop-color="#e8a35c"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" fill="url(#dusk${uid})"/>
+  <circle cx="52" cy="52" r="15" fill="#f6e8c8"/>
+  <circle cx="45" cy="47" r="13" fill="#3d4a7a" opacity=".55"/>
+  ${ridges(uid, "#4a5a6e", "#33473f", 150)}
+  <!-- rooftops behind the stalls -->
+  <path d="M0 150 L70 118 L150 150 Z" fill="#5d4030"/>
+  <path d="M230 150 L320 112 L400 150 Z" fill="#54382a"/>
+  <!-- string lights -->
+  <path d="M10 38 Q200 82 390 38" fill="none" stroke="#2c2118" stroke-width="2"/>
+  ${bulbs.join("")}
+  <!-- left stall: hot-spring eggs & tea -->
+  <g>
+    <rect x="34" y="150" width="118" height="96" fill="#f3e5c8"/>
+    <path d="M24 152 L162 152 L148 128 L38 128 Z" fill="#14665a"/>
+    ${[52, 82, 112, 140].map(x => `<line x1="${x}" y1="130" x2="${x - 4}" y2="151" stroke="#0d4a41" stroke-width="3"/>`).join("")}
+    <rect x="58" y="102" width="72" height="27" rx="4" fill="#17352f"/>
+    <text x="94" y="123" text-anchor="middle" font-size="19" fill="#ffd873" font-family="serif">${signText}</text>
+    <rect x="44" y="196" width="98" height="12" fill="#8a5a3b"/>
+    ${[58, 80, 102, 124].map(x => `
+      <ellipse cx="${x}" cy="190" rx="8" ry="10" fill="#fdf6e3"/>
+      <ellipse cx="${x}" cy="186" rx="8" ry="5" fill="#e8d9b0"/>`).join("")}
+    ${steam(80, 176, .8, .7)}${steam(112, 176, .7, .6)}
+    ${person(70, 176, .95, "#7a4a8a")}
+  </g>
+  <!-- middle stall: sausage grill -->
+  <g>
+    <rect x="166" y="156" width="104" height="90" fill="#eed9b8"/>
+    <path d="M156 158 L280 158 L266 134 L170 134 Z" fill="#c8502e"/>
+    ${[186, 216, 246].map(x => `<line x1="${x}" y1="136" x2="${x - 4}" y2="157" stroke="#9a3d22" stroke-width="3"/>`).join("")}
+    <rect x="188" y="108" width="60" height="25" rx="4" fill="#7c2d1e"/>
+    <text x="218" y="127" text-anchor="middle" font-size="16" fill="#ffe9c8" font-family="serif">香腸</text>
+    <rect x="176" y="202" width="84" height="14" rx="3" fill="#4a4a52"/>
+    <rect x="176" y="202" width="84" height="5" fill="#ff7a3c" opacity=".85"/>
+    ${sausages}
+    ${steam(196, 182, .85, .55)}${steam(228, 180, .95, .5)}
+    ${person(246, 182, .95, "#2e6b8a")}
+  </g>
+  <!-- right shop with awning (cat's perch) -->
+  <g>
+    <rect x="284" y="142" width="104" height="104" fill="#e5d3ae"/>
+    <path d="M276 144 L396 144 L384 120 L288 120 Z" fill="#8a5a3b"/>
+    <rect x="298" y="168" width="34" height="40" fill="#ffd873" stroke="#6b4a35" stroke-width="3"/>
+    <rect x="344" y="168" width="30" height="78" fill="#6b4a35"/>
+    <circle cx="368" cy="208" r="3" fill="#ffd873"/>
+    <rect x="306" y="96" width="26" height="44" rx="3" fill="#17352f"/>
+    <text x="319" y="114" text-anchor="middle" font-size="15" fill="#ffd873" font-family="serif">小</text>
+    <text x="319" y="133" text-anchor="middle" font-size="15" fill="#ffd873" font-family="serif">米</text>
+    ${cat}
+    ${eaveLantern}
+  </g>
+  <!-- street -->
+  <path d="M0 246 L400 246 L400 300 L0 300 Z" fill="#6e6257"/>
+  <path d="M0 246 L400 246" stroke="#574c42" stroke-width="4"/>
+  ${[40, 140, 240, 340].map(x =>
+    `<rect x="${x}" y="272" width="42" height="5" rx="2.5" fill="#e8dcc0" opacity=".7"/>`).join("")}
+  <!-- scooter, bottom left -->
+  <g transform="translate(58 244)">
+    <circle cx="-24" cy="22" r="11" fill="#2c2c34"/><circle cx="-24" cy="22" r="4.5" fill="#b8b0a0"/>
+    <circle cx="26" cy="22" r="11" fill="#2c2c34"/><circle cx="26" cy="22" r="4.5" fill="#b8b0a0"/>
+    <path d="M-26 20 Q-30 -2 -12 -4 L14 -4 Q30 0 27 20 L16 20 Q12 6 -2 6 L-14 20 Z" fill="#2e7d78"/>
+    <rect x="-20" y="-12" width="30" height="9" rx="4.5" fill="#3c3c44"/>
+    <path d="M22 -4 L30 -22" stroke="#2c2c34" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="33" cy="-25" r="5" fill="#cfe6da" stroke="#2c2c34" stroke-width="2"/>
+    <path d="M-16 -12 a11 10 0 0 1 22 0 Z" fill="${helmet}"/>
+    <rect x="-17" y="-13" width="24" height="3.5" rx="1.75" fill="#2c2c34"/>
+  </g>
+  ${jar}
+  <!-- crates & a stroller -->
+  <g>
+    <rect x="150" y="252" width="30" height="24" fill="#a9744f"/>
+    <rect x="156" y="232" width="26" height="21" fill="#bc8559"/>
+    <path d="M150 264 h30 M156 242 h26" stroke="#7c5236" stroke-width="2.4"/>
+  </g>
+  ${person(216, 262, 1.05, "#c8502e")}
+  ${person(244, 264, .8, "#e2a63d")}
+  <rect width="400" height="300" fill="none"/>`;
+}
+
+/* ---------- scene 3: Waterfall & Cable Car ---------- */
+function sceneFalls(twin, uid) {
+  //  1 gondola cabin turns rust-red     5 trail sign arrow points the other way
+  //  2 rainbow over the falls is gone   6 one crate fewer on the log cart
+  //  3 one bird fewer in the flock      7 side stream beside the falls runs dry
+  //  4 pine by the platform is gone
+  const cabin = twin ? "#c8502e" : "#2e7d78";
+  const rainbow = twin ? "" : `
+    <g fill="none" stroke-width="5" opacity=".75">
+      <path d="M74 196 A62 62 0 0 1 198 196" stroke="#e25c4a"/>
+      <path d="M82 196 A54 54 0 0 1 190 196" stroke="#f2a03d"/>
+      <path d="M90 196 A46 46 0 0 1 182 196" stroke="#f7d154"/>
+      <path d="M98 196 A38 38 0 0 1 174 196" stroke="#4caf7d"/>
+    </g>`;
+  const flock = birds(44, 48, twin ? 2 : 3, "#33514b");
+  const platformPine = twin ? "" : pine(362, 214, 1.25, "#2e6b4f");
+  const arrow = twin
+    ? `<path d="M226 216 h24 M242 208 l9 8 -9 8" stroke="#f6efe0" stroke-width="4"
+             fill="none" stroke-linecap="round" stroke-linejoin="round"/>`
+    : `<path d="M250 216 h-24 M234 208 l-9 8 9 8" stroke="#f6efe0" stroke-width="4"
+             fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const crates = [0, 1, 2].slice(0, twin ? 2 : 3).map(i =>
+    `<rect x="${330 + (i % 2) * 26}" y="${238 - Math.floor(i / 2) * 24}" width="24" height="22"
+           fill="${i === 2 ? "#bc8559" : "#a9744f"}" stroke="#7c5236" stroke-width="2"/>`).join("");
+  const sideStream = twin ? "" : `
+    <path d="M182 118 q4 44 -2 84" stroke="#bfe3ee" stroke-width="7" fill="none"
+          stroke-linecap="round" opacity=".9"/>
+    <path d="M182 118 q4 44 -2 84" stroke="#ffffff" stroke-width="2.6" fill="none"
+          stroke-linecap="round"/>`;
+  return `
+  <defs>
+    <linearGradient id="falls-sky${uid}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8ec9e0"/><stop offset="1" stop-color="#dff0e2"/>
+    </linearGradient>
+    <linearGradient id="fall${uid}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#eaf7fb"/><stop offset="1" stop-color="#9fd3e4"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" fill="url(#falls-sky${uid})"/>
+  ${flock}
+  ${ridges(uid, "#86b398", "#55886a", 128)}
+  <rect x="0" y="230" width="400" height="70" fill="#b9d3ae"/>
+  <path d="M210 300 L252 252 L400 252 L400 300 Z" fill="#cdbb96"/>
+  <!-- cliff face -->
+  <path d="M52 300 L66 128 L120 104 L196 112 L224 160 L214 300 Z" fill="#7d7466"/>
+  <path d="M66 128 L120 104 L150 150 L120 300 L52 300 Z" fill="#8d8272"/>
+  <path d="M196 112 L224 160 L214 300 L188 300 L186 170 Z" fill="#6e6455"/>
+  ${[88, 128, 168].map((x, i) =>
+    `<path d="M${x} ${140 + i * 8} l-6 90" stroke="#5d5546" stroke-width="3" opacity=".5"/>`).join("")}
+  <!-- the falls -->
+  <path d="M112 108 L162 108 L170 238 Q137 250 104 238 Z" fill="url(#fall${uid})"/>
+  ${[120, 134, 148].map(x =>
+    `<path d="M${x} 116 q3 60 0 116" stroke="#ffffff" stroke-width="3.4" fill="none" opacity=".8"/>`).join("")}
+  <path d="M100 108 h74 l-4 -12 h-66 Z" fill="#4d8564"/>
+  ${sideStream}
+  ${rainbow}
+  <!-- plunge pool -->
+  <ellipse cx="136" cy="258" rx="86" ry="30" fill="#4f9a94"/>
+  <ellipse cx="136" cy="250" rx="62" ry="20" fill="#7fc4ba"/>
+  ${steam(118, 244, .9, .65)}${steam(152, 246, .8, .55)}
+  ${[70, 196].map(x => `<ellipse cx="${x}" cy="272" rx="18" ry="10" fill="#7a7263"/>`).join("")}
+  <!-- cable-car line -->
+  <path d="M196 128 L400 30" stroke="#3a3a42" stroke-width="2.4"/>
+  <path d="M196 140 L400 42" stroke="#3a3a42" stroke-width="2.4"/>
+  <g>
+    <line x1="300" y1="76" x2="300" y2="94" stroke="#3a3a42" stroke-width="3.4"/>
+    <rect x="278" y="94" width="44" height="36" rx="7" fill="${cabin}"/>
+    <rect x="284" y="100" width="32" height="17" rx="3" fill="#dff2f7"/>
+    <line x1="300" y1="100" x2="300" y2="117" stroke="${cabin}" stroke-width="3"/>
+    <rect x="278" y="122" width="44" height="5" fill="rgba(0,0,0,.22)"/>
+  </g>
+  <g opacity=".92">
+    <line x1="238" y1="105" x2="238" y2="119" stroke="#3a3a42" stroke-width="3"/>
+    <rect x="221" y="119" width="34" height="28" rx="6" fill="#e2a63d"/>
+    <rect x="226" y="124" width="24" height="13" rx="2.5" fill="#dff2f7"/>
+  </g>
+  <!-- viewing platform + sign -->
+  <g>
+    <rect x="238" y="238" width="72" height="9" fill="#8a5a3b"/>
+    ${[246, 272, 298, 318].map(x => `<rect x="${x}" y="247" width="6" height="30" fill="#6e4630"/>`).join("")}
+    ${[244, 262, 280, 298, 316].map(x => `<rect x="${x}" y="216" width="4" height="23" fill="#6e4630"/>`).join("")}
+    <rect x="240" y="214" width="68" height="5" fill="#8a5a3b"/>
+    ${person(268, 222, .95, "#c8502e")}
+    ${person(296, 224, .8, "#2e6b8a")}
+  </g>
+  <g>
+    <rect x="234" y="196" width="6" height="46" fill="#5d4030"/>
+    <rect x="214" y="202" width="48" height="28" rx="4" fill="#14665a"/>
+    ${arrow}
+  </g>
+  ${platformPine}
+  ${pine(34, 238, 1.1, "#35755a")}
+  ${pine(382, 128, .85, "#2e6b4f")}
+  <!-- log-cart track along the bottom -->
+  <path d="M214 286 L400 286" stroke="#574c42" stroke-width="4"/>
+  ${[228, 258, 288, 318, 348, 378].map(x =>
+    `<rect x="${x}" y="282" width="7" height="9" fill="#7c5236"/>`).join("")}
+  <g>
+    <rect x="324" y="260" width="58" height="9" fill="#6e4630"/>
+    <circle cx="336" cy="276" r="8" fill="#3c3c44"/><circle cx="370" cy="276" r="8" fill="#3c3c44"/>
+    ${crates}
+  </g>
+  <rect width="400" height="300" fill="none"/>`;
+}
+
+/* ---------- scene catalogue ---------- */
+const SCENES = [
+  {
+    id: "baths", title: "Riverside Baths", draw: sceneBaths,
+    intro: "Morning steam over the open-air pools on the Nanshi River.",
+    diffs: [
+      { x: 52, y: 42, what: "the sun slipped behind a cloud" },
+      { x: 200, y: 100, what: "the bridge lantern turned teal" },
+      { x: 351, y: 120, what: "the bathhouse window went dark" },
+      { x: 196, y: 222, what: "the duck paddled away" },
+      { x: 238, y: 260, what: "the striped towel is gone from the rock" },
+      { x: 84, y: 192, what: "the big steam plume thinned out" },
+      { x: 34, y: 136, what: "the blossom tree turned plain green" },
+    ],
+  },
+  {
+    id: "street", title: "Old Street at Dusk", draw: sceneStreet,
+    intro: "String lights, sausage smoke and millet wine on Wulai Old Street.",
+    diffs: [
+      { x: 200, y: 66, what: "the middle string-light bulb turned teal" },
+      { x: 94, y: 116, what: "the stall sign now reads 溫湯" },
+      { x: 174, y: 198, what: "one sausage fewer on the grill" },
+      { x: 288, y: 232, what: "the millet-wine jar vanished" },
+      { x: 332, y: 130, what: "the cat left the awning" },
+      { x: 53, y: 237, what: "the scooter helmet turned yellow" },
+      { x: 364, y: 86, what: "the eave lantern is missing" },
+    ],
+  },
+  {
+    id: "falls", title: "Waterfall & Cable Car", draw: sceneFalls,
+    intro: "Wulai Falls, the gondola line, and the little log cart below.",
+    diffs: [
+      { x: 300, y: 112, what: "the gondola cabin turned rust-red" },
+      { x: 136, y: 150, what: "the rainbow over the falls faded" },
+      { x: 62, y: 52, what: "one bird left the flock" },
+      { x: 362, y: 182, what: "the pine by the platform is gone" },
+      { x: 238, y: 216, what: "the trail sign arrow flipped" },
+      { x: 354, y: 246, what: "one crate fewer on the log cart" },
+      { x: 182, y: 168, what: "the side stream ran dry" },
+    ],
+  },
+];
+
+/* ---------- game state ---------- */
+const $ = id => document.getElementById(id);
+const stages = [$("stage-left"), $("stage-right")];
+const params = new URLSearchParams(location.search);
+
+const game = {
+  scene: 0,
+  found: new Set(),
+  mistakesLeft: 5,
+  hintsLeft: 3,
+  score: 0,
+  scoreAtSceneStart: 0,
+  elapsed: 0,
+  playing: false,
+  finished: new Set(),
+  sound: true,
+  cross: [{ x: 200, y: 150 }, { x: 200, y: 150 }],
+};
+
+/* ---------- sound (tiny WebAudio blips, no assets) ---------- */
+let audioCtx = null;
+function beep(freq, dur, type, delay) {
+  if (!game.sound) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = audioCtx.currentTime + (delay || 0);
+    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    osc.type = type || "sine"; osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.14, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(t); osc.stop(t + dur);
+  } catch (e) { /* audio is decoration; never break the game for it */ }
+}
+const sfx = {
+  good: () => { beep(880, .16); beep(1318, .22, "sine", .09); },
+  bad: () => beep(196, .25, "triangle"),
+  hint: () => beep(1174, .18, "sine"),
+  win: () => [659, 880, 1046, 1318].forEach((f, i) => beep(f, .3, "sine", i * .13)),
+  lose: () => [392, 330, 262].forEach((f, i) => beep(f, .32, "triangle", i * .16)),
+};
+
+/* ---------- rendering ---------- */
+function fmtTime(s) {
+  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+}
+
+function renderTabs() {
+  $("scene-tabs").innerHTML = SCENES.map((sc, i) =>
+    `<button type="button" data-scene="${i}" aria-current="${i === game.scene}">
+       ${i + 1}. ${esc(sc.title)}${game.finished.has(i) ? ' <span class="done">✓</span>' : ""}
+     </button>`).join("");
+  $("scene-tabs").querySelectorAll("button").forEach(btn =>
+    btn.addEventListener("click", () => loadScene(Number(btn.dataset.scene))));
+}
+
+function renderHud() {
+  const sc = SCENES[game.scene];
+  $("hud-found").textContent = game.found.size + " / " + sc.diffs.length;
+  $("hud-mistakes").textContent = game.mistakesLeft;
+  $("chip-mistakes").classList.toggle("warn", game.mistakesLeft <= 2);
+  $("hud-hints").textContent = game.hintsLeft;
+  $("hud-time").textContent = fmtTime(game.elapsed);
+  $("hud-score").textContent = game.score;
+  $("btn-hint").disabled = !game.playing || game.hintsLeft <= 0;
+  $("dots").innerHTML = sc.diffs.map((_, i) =>
+    `<span class="${game.found.has(i) ? "on" : ""}">●</span>`).join("");
+}
+
+function say(html) { $("message").innerHTML = html; }
+
+function place(el, x, y) {
+  el.style.left = (x / W * 100) + "%";
+  el.style.top = (y / H * 100) + "%";
+}
+
+function drawMarkers() {
+  const sc = SCENES[game.scene];
+  stages.forEach(stage => {
+    stage.querySelectorAll(".marker").forEach(m => m.remove());
+    game.found.forEach(i => {
+      const m = document.createElement("div");
+      m.className = "marker";
+      place(m, sc.diffs[i].x, sc.diffs[i].y);
+      stage.appendChild(m);
+    });
+  });
+}
+
+function loadScene(idx, opts) {
+  opts = opts || {};
+  game.scene = idx;
+  game.found = new Set();
+  game.mistakesLeft = 5;
+  game.hintsLeft = 3;
+  game.elapsed = opts.elapsed || 0;
+  game.playing = true;
+  if (!opts.keepScore) game.score = game.scoreAtSceneStart;
+  const sc = SCENES[idx];
+  stages.forEach((stage, side) => {
+    stage.innerHTML =
+      `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(sc.title)}">` +
+      sc.draw(side === 1, sc.id + side) + `</svg>` +
+      `<div class="crosshair"></div>`;
+    place(stage.querySelector(".crosshair"), game.cross[side].x, game.cross[side].y);
+  });
+  $("cap-left").textContent = sc.title;
+  $("cap-right").textContent = sc.title;
+  hideOverlay();
+  renderTabs();
+  renderHud();
+  say(`<b>${esc(sc.title)}.</b> ${esc(sc.intro)} Seven differences — good hunting!`);
+}
+
+/* ---------- core move ---------- */
+function mark(x, y, side) {
+  if (!game.playing) return "idle";
+  const sc = SCENES[game.scene];
+  let best = -1, bestDist = Infinity;
+  sc.diffs.forEach((d, i) => {
+    if (game.found.has(i)) return;
+    const dist = Math.hypot(d.x - x, d.y - y);
+    if (dist < bestDist) { bestDist = dist; best = i; }
+  });
+  // Clicking an already-found difference is a freebie, not a mistake.
+  const already = sc.diffs.some((d, i) =>
+    game.found.has(i) && Math.hypot(d.x - x, d.y - y) <= HIT_R);
+  if (already && bestDist > HIT_R) { say("Already found that one — keep looking."); return "again"; }
+
+  if (best >= 0 && bestDist <= HIT_R) {
+    game.found.add(best);
+    const speedBonus = Math.max(0, 50 - Math.floor(game.elapsed / 2));
+    game.score += 100 + speedBonus;
+    sfx.good();
+    drawMarkers();
+    renderHud();
+    if (game.found.size === sc.diffs.length) { winScene(); return "win"; }
+    say(`Found it — ${esc(sc.diffs[best].what)}. ` +
+        `<b>${sc.diffs.length - game.found.size} to go.</b>`);
+    return "found";
+  }
+
+  game.mistakesLeft -= 1;
+  game.score = Math.max(0, game.score - 25);
+  sfx.bad();
+  if (side != null && stages[side]) {
+    const miss = document.createElement("div");
+    miss.className = "miss"; miss.textContent = "✕";
+    place(miss, x, y);
+    stages[side].appendChild(miss);
+    setTimeout(() => miss.remove(), 950);
+    stages[side].classList.remove("shake");
+    void stages[side].offsetWidth;
+    stages[side].classList.add("shake");
+  }
+  renderHud();
+  if (game.mistakesLeft <= 0) { loseScene(); return "lose"; }
+  say(`No difference there. <b>${game.mistakesLeft} mistake${game.mistakesLeft === 1 ? "" : "s"} left.</b>`);
+  return "miss";
+}
+
+function useHint() {
+  if (!game.playing || game.hintsLeft <= 0) return false;
+  const sc = SCENES[game.scene];
+  const left = sc.diffs.map((d, i) => i).filter(i => !game.found.has(i));
+  if (!left.length) return false;
+  const pick = left[Math.floor(Math.random() * left.length)];
+  game.hintsLeft -= 1;
+  game.score = Math.max(0, game.score - 40);
+  sfx.hint();
+  stages.forEach(stage => {
+    const ring = document.createElement("div");
+    ring.className = "hint-ring";
+    place(ring, sc.diffs[pick].x, sc.diffs[pick].y);
+    stage.appendChild(ring);
+    setTimeout(() => ring.remove(), 1650);
+  });
+  renderHud();
+  say(`Hint: look inside the golden ring. <b>${game.hintsLeft} hint${game.hintsLeft === 1 ? "" : "s"} left.</b>`);
+  return true;
+}
+
+/* ---------- win / lose ---------- */
+function showOverlay(title, bodyHtml, primaryLabel, onPrimary, secondaryLabel, onSecondary) {
+  $("ov-title").textContent = title;
+  $("ov-body").innerHTML = bodyHtml;
+  const p = $("ov-primary"), s = $("ov-secondary");
+  p.textContent = primaryLabel;
+  p.onclick = onPrimary;
+  s.textContent = secondaryLabel || "";
+  s.style.display = secondaryLabel ? "" : "none";
+  s.onclick = onSecondary || null;
+  $("overlay").classList.add("show");
+  p.focus();
+}
+function hideOverlay() { $("overlay").classList.remove("show"); }
+
+function winScene() {
+  game.playing = false;
+  const timeBonus = Math.max(0, 300 - game.elapsed * 2);
+  const hintBonus = game.hintsLeft * 50;
+  game.score += timeBonus + hintBonus;
+  game.finished.add(game.scene);
+  const startScore = game.scoreAtSceneStart;
+  game.scoreAtSceneStart = game.score;
+  sfx.win();
+  renderTabs(); renderHud();
+  const last = game.scene === SCENES.length - 1;
+  const allDone = game.finished.size === SCENES.length;
+  say(`<b>Scene cleared!</b> All seven differences found in ${fmtTime(game.elapsed)}.`);
+  showOverlay(
+    allDone ? "🏆 Wulai, fully spotted!" : "🎉 Scene cleared!",
+    `<p>All seven differences in <b>${esc(SCENES[game.scene].title)}</b>,
+        found in <b>${fmtTime(game.elapsed)}</b> with
+        ${game.mistakesLeft} mistake${game.mistakesLeft === 1 ? "" : "s"} to spare.</p>
+     <p>Time bonus +${timeBonus} · unused hints +${hintBonus}</p>
+     <p class="big">Score so far: <b>${game.score}</b></p>` +
+     (allDone ? `<p>${grade(game.score)}</p>` : ""),
+    allDone ? "Play again from scene 1" : (last ? "Back to scene 1" : "Next scene →"),
+    () => {
+      if (allDone) { game.finished.clear(); game.score = 0; game.scoreAtSceneStart = 0; }
+      loadScene(allDone || last ? 0 : game.scene + 1, { keepScore: true });
+    },
+    "Replay this scene",
+    () => { game.finished.delete(game.scene);
+            game.scoreAtSceneStart = startScore; loadScene(game.scene); }
+  );
+}
+
+function grade(score) {
+  if (score >= 3400) return "Eagle eyes — the steam hides nothing from you.";
+  if (score >= 2800) return "Sharp spotting, bathhouse regular material.";
+  if (score >= 2000) return "A solid soak and a solid score.";
+  return "The village kept a few secrets — another soak, another try?";
+}
+
+function loseScene() {
+  game.playing = false;
+  sfx.lose();
+  renderHud();
+  const sc = SCENES[game.scene];
+  const remaining = sc.diffs.filter((_, i) => !game.found.has(i));
+  say(`<b>Out of mistakes.</b> ${remaining.length} difference${remaining.length === 1 ? "" : "s"} stayed hidden.`);
+  showOverlay(
+    "♨️ Steamed out!",
+    `<p>Five mistakes in <b>${esc(sc.title)}</b> — the steam wins this round.</p>
+     <p>Still hidden: ${remaining.map(d => esc(d.what)).join("; ")}.</p>
+     <p class="big">Score: <b>${game.score}</b></p>`,
+    "Try this scene again",
+    () => loadScene(game.scene),
+    "Pick another scene",
+    hideOverlay
+  );
+}
+
+/* ---------- input ---------- */
+stages.forEach((stage, side) => {
+  stage.addEventListener("click", ev => {
+    const r = stage.getBoundingClientRect();
+    const x = (ev.clientX - r.left) / r.width * W;
+    const y = (ev.clientY - r.top) / r.height * H;
+    game.cross[side] = { x, y };
+    place(stage.querySelector(".crosshair"), x, y);
+    mark(x, y, side);
+  });
+  stage.addEventListener("keydown", ev => {
+    const step = ev.shiftKey ? 14 : 4;
+    const c = game.cross[side];
+    let handled = true;
+    if (ev.key === "ArrowLeft") c.x = clamp(c.x - step, 0, W);
+    else if (ev.key === "ArrowRight") c.x = clamp(c.x + step, 0, W);
+    else if (ev.key === "ArrowUp") c.y = clamp(c.y - step, 0, H);
+    else if (ev.key === "ArrowDown") c.y = clamp(c.y + step, 0, H);
+    else if (ev.key === "Enter" || ev.key === " ") mark(c.x, c.y, side);
+    else if (ev.key === "h" || ev.key === "H") useHint();
+    else handled = false;
+    if (handled) {
+      ev.preventDefault();
+      place(stage.querySelector(".crosshair"), c.x, c.y);
+    }
+  });
+});
+document.addEventListener("keydown", ev => {
+  if ((ev.key === "h" || ev.key === "H") &&
+      !stages.includes(document.activeElement)) useHint();
+});
+$("btn-hint").addEventListener("click", useHint);
+$("btn-restart").addEventListener("click", () => loadScene(game.scene));
+$("btn-sound").addEventListener("click", ev => {
+  game.sound = !game.sound;
+  ev.currentTarget.textContent = game.sound ? "🔊 Sound on" : "🔇 Sound off";
+  ev.currentTarget.setAttribute("aria-pressed", String(game.sound));
+});
+
+/* ---------- timer ---------- */
+setInterval(() => {
+  if (game.playing && !params.has("demo")) {
+    game.elapsed += 1;
+    $("hud-time").textContent = fmtTime(game.elapsed);
+  }
+}, 1000);
+
+/* ---------- boot, demo framing & self-test ---------- */
+function snapshot() {
+  return {
+    scene: SCENES[game.scene].id,
+    found: game.found.size,
+    total: SCENES[game.scene].diffs.length,
+    mistakesLeft: game.mistakesLeft,
+    hintsLeft: game.hintsLeft,
+    score: game.score,
+    playing: game.playing,
+  };
+}
+window.__steamWulai = { SCENES, mark, useHint, loadScene, snapshot };
+
+(function boot() {
+  const startScene = clamp((parseInt(params.get("scene"), 10) || 1) - 1, 0, SCENES.length - 1);
+  loadScene(startScene, { elapsed: params.has("demo") ? 47 : 0 });
+
+  // ?demo=1&found=N pre-marks N differences (screenshot framing only).
+  const preFound = parseInt(params.get("found"), 10);
+  if (params.has("demo") && preFound > 0) {
+    const sc = SCENES[game.scene];
+    for (let i = 0; i < Math.min(preFound, sc.diffs.length); i++) game.found.add(i);
+    game.score = game.found.size * 132;
+    game.scoreAtSceneStart = 0;
+    drawMarkers();
+    renderHud();
+    say(`<b>${esc(sc.title)}.</b> ${game.found.size} found — ` +
+        `<b>${sc.diffs.length - game.found.size} differences still hiding.</b>`);
+  }
+
+  // ?test=1 plays every scene perfectly (plus one deliberate miss and
+  // one hint) and prints a JSON report for headless checks.
+  if (params.has("test")) {
+    game.sound = false;
+    const report = { scenes: [], pass: true };
+    SCENES.forEach((sc, idx) => {
+      game.score = 0; game.scoreAtSceneStart = 0;
+      loadScene(idx);
+      hideOverlay();
+      const missResult = mark(200, 292, null); // empty foreground in every scene
+      const hintOk = useHint();
+      const results = sc.diffs.map(d => mark(d.x, d.y, null));
+      hideOverlay();
+      const snap = snapshot();
+      const ok = missResult === "miss" && hintOk &&
+                 results.slice(0, -1).every(r => r === "found") &&
+                 results[results.length - 1] === "win" &&
+                 snap.found === sc.diffs.length && snap.mistakesLeft === 4;
+      report.scenes.push({ id: sc.id, missResult, hintOk, results, ...snap, ok });
+      if (!ok) report.pass = false;
+    });
+    loadScene(0);
+    const pre = $("test-report");
+    pre.style.display = "block";
+    pre.textContent = JSON.stringify(report, null, 2);
+    document.title = report.pass ? "TEST PASS" : "TEST FAIL";
+  }
+})();
+</script>
+</body>
+</html>
