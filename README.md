@@ -1,6 +1,9 @@
 # Steam Over Wulai
 
-[![make.fun](https://img.shields.io/badge/make.fun-spot--the--difference-c8502e)](https://make.fun/bounty/best-spot-the-difference-game-20261216-0400)
+[![make.fun · best-spot-the-difference-game-20261216-0400](https://make.fun/badge/best-spot-the-difference-game-20261216-0400.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261216-0400?utm_source=github&utm_medium=readme&utm_campaign=best-spot-the-difference-game-20261216-0400)
+[![rank](https://make.fun/badge/best-spot-the-difference-game-20261216-0400/bidonyou/steam-over-wulai/rank.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261216-0400/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-spot-the-difference-game-20261216-0400)
+[![reward](https://make.fun/badge/best-spot-the-difference-game-20261216-0400/bidonyou/steam-over-wulai/reward.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261216-0400?utm_source=github&utm_medium=readme&utm_campaign=best-spot-the-difference-game-20261216-0400)
+
 [![license](https://img.shields.io/badge/license-MIT-14665a)](LICENSE)
 
 A spot-the-difference game set in Wulai, the hot-spring village in the
